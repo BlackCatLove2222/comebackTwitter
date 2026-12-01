@@ -1,9 +1,9 @@
 # BUILD — 適用・ビルド手順
 
-comebackTwitter の jp24.13.19 仕様を再現する手順です。全体は2段階:
+comebackTwitter の v7 仕様を再現する手順です。全体は2段階:
 
 - **手順 A（バンドルで完結）**: Morphe でパッチバンドルを当てる。日本語化と基本構成はここまでで入る
-- **手順 B（後処理）**: パッチ済み APK に対して、バンドルでは表現できない変更を dex / リソースレベルで追加する。jp23 仕様の残りはほぼすべてここ（例外: B14 はバンドル表現が正規形、B15 は一部がバンドル表現可能。B17 は任意の上級手順）
+- **手順 B（後処理）**: パッチ済み APK に対して、バンドルでは表現できない変更を dex / リソースレベルで追加する。v3 仕様の残りはほぼすべてここ（例外: B14 はバンドル表現が正規形、B15 は一部がバンドル表現可能。B17 は任意の上級手順）
 
 最後に **手順 C（署名）**。仕様の数値は [SPEC.md](SPEC.md) が正です。
 
@@ -51,7 +51,7 @@ java -jar morphe-desktop-<version>-all.jar patch \
 
 生成済み設定レジストリと各 Config クラスのデフォルト値を、[SPEC.md](SPEC.md) §4 の表どおりに書き換える:
 
-- レジストリ側（`SettingsRegistry`）: `hide_add_tab_button=true`、`for_you_filtering.tab_hook=false`、`hide_who_to_follow=true`、`hidden_inline_actions` の `ViewCount` を初期選択、`custom_sharing_domain="twitter.com"`、`default_reply_sorting="Recency"`（選択マーカーも連動。**jp22 以降は B15 で `"Relevance"` に変更する**のが現行仕様）、`hide_spaces_bar=true`、`dark_style="dim"`（選択マーカーも連動）、`hidden_drawer_items` の初期選択を §4 の12項目に（**リストは選択しない**）
+- レジストリ側（`SettingsRegistry`）: `hide_add_tab_button=true`、`for_you_filtering.tab_hook=false`、`hide_who_to_follow=true`、`hidden_inline_actions` の `ViewCount` を初期選択、`custom_sharing_domain="twitter.com"`、`default_reply_sorting="Recency"`（選択マーカーも連動。**現行仕様では B15 で `"Relevance"` に変更する**）、`hide_spaces_bar=true`、`dark_style="dim"`（選択マーカーも連動）、`hidden_drawer_items` の初期選択を §4 の12項目に（**リストは選択しない**）
 - 拡張所有の設定（各 Config の初期化）: ナビの隠し項目 `"GROK"`、プロフィールタブの隠しリスト `"AffiliatedUsers,Reposts,SuperFollowers,Highlights,Articles"`
 - ドロワーの「作業を自動化」（`RESOURCE_NAME_drawer_grok_bot_automate_work`）も初期選択に追加する
 - コミュニティは非表示にしない（初期選択から外しておく）
@@ -119,18 +119,18 @@ java -jar morphe-desktop-<version>-all.jar patch \
   - 効果は「ドメインリストが空」というアプリ標準の未設定状態と等価。詳細・統合カードの両面でラベル行が合成されなくなる
   - 写真のユーザータグ付け・「AIで生成」開示は別系統のため影響しない
 
-### B12. 純黒テーマ「ブラック」（jp19、classes21 / resources.arsc）
+### B12. 純黒テーマ「ブラック」（v2、classes21 / resources.arsc）
 
 1. **動的色からの分離（classes21）**: `app/morphe/extension/newx/theme/DynamicColorPalette` の `isEnabled()` に、既存の dim / default 除外と並べて **contrast 除外**を追加する。新設ヘルパー `useContrastTheme()` は `useDimTheme()` / `useDefaultTheme()` と全く同型（現在の dark_style が "contrast" かを返す）。これで dark_style=contrast のとき、拡張のパレット経路は本体のネイティブパレット＋既存の色スタンプフックを通り、contrast 用の背景表（背景 #000000、浮いた面 #121314 等）がそのまま効く。動的色の副作用は Dim 時と同様に全て OFF になる。Material You（material）の経路には触れない
 2. **改名（resources.arsc）**: 文字列プールの表示値だけを変更する — `piko_newx_theme_contrast` の en を "Material You (High Contrast)" → **"Black"**、ja を "Material You（高コントラスト）" → **「ブラック」**、同項目の summary（en / ja）も実際の意味（標準パレット＋背景だけ純黒）に書き換える。プール全数照合で、変更が対象の4文字列だけであることを確認すること
 
-### B13. 「返信先」行の復活（jp20、classes19）
+### B13. 「返信先」行の復活（v2、classes19）
 
 状態ビルダー `Lcom/x/urt/items/post/w5;->p(...)`（平文コード）で、decider `Lcom/x/ui/common/media/attribution/h;->A(...)` の戻り値が格納されたレジスタの**唯一の読み取り箇所**にある分岐 `if-eqz vXX, :cond_*` を、無条件の `goto :cond_*` に変える（変更は1命令のみ）。これで会話系モジュールでも replyContext の実モデルが UI 状態に常時渡る。decider 自体と呼び出しには触れない。null 代入ブロックは到達不能になるが、最小差分のために残置する。
 
 ※ 行が実際に表示されるかはサーバー応答のデータ依存（[SPEC.md](SPEC.md) §15）。通知タブでは表示され、ツイート詳細（スレッド）では現行のサーバー応答に材料が無いため表示されない。これは本手順の不備ではない。
 
-### B14. 統合「外観」セレクタ（jp21、拡張ソース — **.mpp バンドルで表現可能**）
+### B14. 統合「外観」セレクタ（v2、拡張ソース — **.mpp バンドルで表現可能**）
 
 本項目は後処理ではなく、**パッチプロジェクト側の拡張ソース変更として .mpp バンドルにそのまま入れられる**のが正規形（X 本体のクラスへのバイトコードパッチは一切不要）。変更は3点:
 
@@ -142,17 +142,17 @@ java -jar morphe-desktop-<version>-all.jar patch \
 
 **手ビルドで同等にする場合**: classes21 の smali 編集で同じ3点を施工できる。実物は `src/AppearanceSync.smali`（同期クラス全文）と `src/BuiltInSettings-registerAppearance.smali`（登録ブロックの抜粋）。手ビルドでは arsc への文字列追加を避けるため、ラベルの一部に既存文字列を流用している: ライト = `grok_settings_light`、端末の設定を使う = `settings_dark_mode_system`（ダークブルー / ブラックは `piko_newx_theme_dim` / `piko_newx_theme_contrast` を共用）。この場合の差分は classes21 のみになる。
 
-### B15. 返信ソートの関連性ピン留め（jp22、classes19 / classes21）
+### B15. 返信ソートの関連性ピン留め（v3、classes19 / classes21）
 
 ツイート詳細の返信ソートを関連性（Relevance）に恒久固定する（[SPEC.md](SPEC.md) §16）。変更は3点:
 
 1. **登録既定値の復元（classes19、`SettingsRegistry`）**: B1 で焼いた `newx.timeline.default_reply_sorting` の登録既定を `"Recency"` → **`"Relevance"`** に戻し、選択肢マーカーも連動させる（Relevance を 0x1、Recency を 0x0 に）。この登録コードはバンドルの生成コード側にあるため、パッチプロジェクト側では**登録定義のデフォルト変更として表現できる**
 2. **解決役の無条件化（classes21、拡張側）**: `ReplySortingResolver.getDefault()` の本体を、`"Relevance"` を即返す形に置き換える。従来の解決順（前回値 → 保存値／登録既定 → フォールバック）はすべてバイパスされ、全消費経路（classes19 のリポジトリ初期化シードと UI 状態初期化シード）が単一の `getEnumDefault` 経由で常時 Relevance を得る。**拡張ソースの変更であり、.mpp パッチとして表現できる**
-3. **保存値のワンショット反転（classes21、拡張側・新規クラス）**: 起動時に一度だけ、保存済みの `newx.timeline.default_reply_sorting` を `"Relevance"` に書き換える同期クラス（jp21 の AppearanceSync と同型。マーカーで再実行を防ぎ、全体を try/catch で包む fail-open）を追加し、`NewXSettingsHost.install()` の末尾から呼ぶ。実効値は 2 で保証されるため、これは Piko設定の表示整合のためのもの。**拡張ソースの変更であり、.mpp パッチとして表現できる**
+3. **保存値のワンショット反転（classes21、拡張側・新規クラス）**: 起動時に一度だけ、保存済みの `newx.timeline.default_reply_sorting` を `"Relevance"` に書き換える同期クラス（B14 の AppearanceSync と同型。マーカーで再実行を防ぎ、全体を try/catch で包む fail-open）を追加し、`NewXSettingsHost.install()` の末尾から呼ぶ。実効値は 2 で保証されるため、これは Piko設定の表示整合のためのもの。**拡張ソースの変更であり、.mpp パッチとして表現できる**
 
 手ビルドの実物は `src/ReplySortingSync.smali`（同期クラス全文）と `src/ReplySortingResolver-getDefault.smali`（無条件化したメソッドの抜粋）。手ビルドでの差分は classes19 + classes21。
 
-### B16. 引用数ピボット（jp23、classes6 / classes7）
+### B16. 引用数ピボット（v3、classes6 / classes7）
 
 他者の投稿で引用があるとき、詳細ヘッダ行のピボットを「N件の引用を表示」にする（[SPEC.md](SPEC.md) §17）。引用数のデータ自体はサーバー応答に含まれており、不足しているのは搬送と表示だけ。
 
@@ -162,9 +162,9 @@ java -jar morphe-desktop-<version>-all.jar patch \
    - 他者分岐のピボットラベルは、引用数 > 0 のとき文字列テンプレート `quote_tweets_with_count`（`{count}件の引用`）に件数を埋め込み「を表示」を連結したものに差し替える。0 件では従来の「引用を表示」、自分の投稿は「アクティビティを表示」のまま
    - ピボットの表示条件（showPivot）に **引用数 > 0** を OR で追加する（RT 0 件でも引用があれば出る）。行全体のゲート（返信数 > 1）には触れない
 
-### B17. 詳細ヘッダ行のソートタブ除去（jp23 / jp23.1、classes7）— ⚠ 上級・リスクあり（任意）
+### B17. 詳細ヘッダ行のソートタブ除去（v3、classes7）— ⚠ 上級・リスクあり（任意）
 
-詳細ヘッダ行の左側のソートタブだけを消す手順。**この手順は [SPEC.md](SPEC.md) §11 の安全原則に対する条件付き例外（カテゴリ (f)）であり、必須の検証をすべて満たせない場合は実施してはいけない**。省略した場合の形（タブは見えるが §16 のピン留めで実質無力）は jp22 形として仕様どおり成立する — それがフォールバックである。
+詳細ヘッダ行の左側のソートタブだけを消す手順。**この手順は [SPEC.md](SPEC.md) §11 の安全原則に対する条件付き例外（カテゴリ (f)）であり、必須の検証をすべて満たせない場合は実施してはいけない**。省略した場合の形（タブは見えるが §16 のピン留めで実質無力）も仕様どおり成立する — それがフォールバックである。
 
 対象は行の描画メソッド（`com/x/ui/common/media/attribution/e->d`）。構造: 外側の Row の中に、ソートボタンが**入れ子の Row ノード**としてインライン排出され、その後にピボットの置換グループが続く。ボタンは独立した composable 呼び出しではないため、呼び出し箇所の除去はできない。
 
@@ -172,11 +172,11 @@ java -jar morphe-desktop-<version>-all.jar patch \
 
 1. ボタンの開始ノード呼び出し（startNode）の**直前に無条件 `goto`** を1命令挿入し、着地点ラベルをボタンの終了ノード呼び出し（endNode）の**直後**（ピボットのゲートの直前）に置く。消えるのはボタンのノード排出だけ。remember 群（シート開閉状態・ソートモード状態・クリックラムダ）と Modifier・測定ポリシーの計算は従来どおり実行され、スロット位置は変わらない
 
-**⚠ 退避コピーの罠（jp23 初版の事故原因）**:
+**⚠ 退避コピーの罠（初版の事故原因）**:
 
-ボタンの排出区間の中では、ボタンの Text 呼び出しの引数シャッフルで低位レジスタが潰れるため、**後段（ピボット／シート）が必要とする値を高位レジスタへ逃がす退避コピー**が行われている。goto で区間を飛ばすと、この退避ごと消えて着地後のレジスタが未定義・型違いになり、**ART ベリファイアがクラスを拒否してアプリが起動不能になる**（jp23 初版の実例: `VerifyError … [0x247] copy-reference v8<-v44 type=Undefined`。検証はリンク時に走るため、詳細画面を開く前に起動時点で落ちる）。
+ボタンの排出区間の中では、ボタンの Text 呼び出しの引数シャッフルで低位レジスタが潰れるため、**後段（ピボット／シート）が必要とする値を高位レジスタへ逃がす退避コピー**が行われている。goto で区間を飛ばすと、この退避ごと消えて着地後のレジスタが未定義・型違いになり、**ART ベリファイアがクラスを拒否してアプリが起動不能になる**（初版の実例: `VerifyError … [0x247] copy-reference v8<-v44 type=Undefined`。検証はリンク時に走るため、詳細画面を開く前に起動時点で落ちる）。
 
-**必須の対策 — 生存レジスタの再現（jp23.1 の形）**:
+**必須の対策 — 生存レジスタの再現（修正版の形）**:
 
 goto の**直前**に、退避コピーが作るはずだった値を**原本とまったく同じオブジェクト／値**で再現する命令列を置く。以下は本 dex（12.41 の当該メソッド）での実測対応表（12命令、純粋な move / const / sget のみ。composer は呼ばない）:
 
@@ -200,89 +200,89 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 **必須の検証（納品条件）**:
 
 1. **レジスタ生存性パス**: 最終 APK から抽出した dex に対し、バイパス区間内で書かれる全レジスタについて「着地時点の到達定義」を機械解析し、着地後に読まれるものがすべて正しい型カテゴリで定義済みであること、センチネル・状態クラスのレジスタについては**値の出所（同一の sget 先・同一の退避元）まで原本と一致**することを確認する。**違反ゼロが合格条件**
-2. グループ収支（構造呼び出しの開始／終了カウント一致）は**必要条件にすぎない**。jp23 初版はこの確認を通過しながら VerifyError で落ちた — 合格の本体は 1 の生存性である
+2. グループ収支（構造呼び出しの開始／終了カウント一致）は**必要条件にすぎない**。初版はこの確認を通過しながら VerifyError で落ちた — 合格の本体は 1 の生存性である
 3. 実機でのコールド起動確認（起動ログに `Verifier rejected class` が無いこと）と、詳細画面の開閉でクラッシュしないこと
 
 手ビルドの実物抜粋は `src/HeaderRowSnippets.smali`（goto＋再現命令列と、B16 の前計算部抜粋）。
 
-### B18. ゾンビフィルター（jp24 / jp24.2、拡張ソース＋トランスプラント）
+### B18. ゾンビフィルター（v4、拡張ソース＋トランスプラント）
 
 1. 拡張ソース（piko-newx の extensions/newx）に ZombieFilter / ZombieSettings / ZombieSettingsSection を新規実装し、NewXTimelineFilter（filterItem への評価段追加）/ TimelineModelAccess / FilteredRepliesStore / PostFilterFragment を変更する。実物は [src/ZombieFilter.java](src/ZombieFilter.java) / [src/ZombieSettings.java](src/ZombieSettings.java)、仕様は [SPEC.md](SPEC.md) §18
-2. 純ロジックは JVM ハーネスで単体テストする（jp24.2 時点で 147 件）
+2. 純ロジックは JVM ハーネスで単体テストする（147 件）
 3. javac → D8（min-api 26）→ baksmali で smali 化し、配置する。**classes19 の NewXTimelineFilter 本体にはパッチ注入ブリッジがあるため、変更/新規メソッドのみを明示リスト（TAKE 方式）でトランスプラントし、本体バイト列へ一括差分を当てない**。classes21 はファミリー単位で差し替える（プレフィックス境界に注意 — PostFilterRule と PostFilterRuleAdapter のような前方一致の巻き込みを防ぐこと）
 4. 互換性のため、旧シグネチャ互換コンストラクタ（Evaluation / MemoEntry）とマーカー型クラス（-IA）を保持する
 5. 全クラス相互参照監査で、ベースライン比の新規欠落ゼロを確認する
 
-### B19. データ使用量デフォルト（jp24.2、classes21）
+### B19. データ使用量デフォルト（v4、classes21）
 
 1. 新規クラス `JpDefaults`（[src/JpDefaults.java](src/JpDefaults.java)）を classes21 に追加する
 2. `NewXTimelineFilter.filterTimelineItems` の入口へ JpDefaults の呼び出しをトランスプラントする（B18 と同じ TAKE 方式）
 3. JpDefaults はマーカー `newx.jp.data_usage_defaults_v1` が無いときだけ、本体 SharedPreferences へ video_autoplay="never" / image_quality="wifi_and_mobile" / video_quality="wifi_and_mobile" を書く
 
-### B20. ダウンロード保存先デフォルト（jp24.3 / jp24.5、classes19 / classes21）
+### B20. ダウンロード保存先デフォルト（v4、classes19 / classes21）
 
 1. 新規クラス `JpMediaStoreDestination` / `JpRoutingDestination`（[src/](src/) の同名 .java）を classes21 に追加する
 2. `NewXDownloadFolders` に defaultTreeUri / effectiveTreeUri（Context 版・引数なし版）を追加し、`NewXDownloader.install()` の writer を JpRoutingDestination に差し替え、`NewXDownloadTransfer` の complete() 公開を有効化する（抜粋は [src/DownloadSnippets.smali](src/DownloadSnippets.smali) 断片1〜3）
 3. ゲート変更: NativeDownloadRouter のフォールバック条件を UNUSABLE のみにし、enqueue は effectiveTreeUri を使う
 4. **classes19 の InlineDownloadButton 本体は出荷実物を保持**し、次の2点だけを smali 編集する: (a) needsFolderPrompt の本体を UNUSABLE 等値判定に差し替え（断片4）、(b) enqueueDownload 内の treeUri 呼び出し（1箇所）を effectiveTreeUri(MediaKind) 宛に変更（断片5）
-5. ⚠ **本体の丸ごと再コンパイルは厳禁**。本体にはパッチ注入ブリッジ（createDownloadAction / isCompositionDownloadableMedia）が同居し、再コンパイルすると実処理がダミーに戻ってダウンロードボタンが消失する（jp24.3 で発生、jp24.5 で修正）。作業前にブリッジ走査を行い、差し替え後は2メソッドの実処理が残っていることを確認する
+5. ⚠ **本体の丸ごと再コンパイルは厳禁**。本体にはパッチ注入ブリッジ（createDownloadAction / isCompositionDownloadableMedia）が同居し、再コンパイルすると実処理がダミーに戻ってダウンロードボタンが消失する（過去に実際に発生した事故）。作業前にブリッジ走査を行い、差し替え後は2メソッドの実処理が残っていることを確認する
 
-### B21. 引用行の常時表示（jp24.4、classes7）
+### B21. 引用行の常時表示（v4、classes7）
 
 1. プレゼンタ `Lcom/x/urt/items/post/h1;->b` の返信数ゲート false 側（:cond_465）の `const/16 v36, 0x0` を `0x1` に変える（1行、命令サイズ不変。抜粋は [src/QuoteRowSnippets.smali](src/QuoteRowSnippets.smali)）
 2. v36 が FocalPostState の h 引数（showReplySorter）へそのまま流れ、他に再代入が無いことを確認する。同メソッド末尾のプレースホルダ全ゼロ初期化は対象外
 
-### B22. ナビバーの DM アイコン（jp24.6、classes18 / リソース）
+### B22. ナビバーの DM アイコン（v4、classes18 / リソース）
 
 1. 未選択時: アイコンレジストリ `Lcom/x/icons/a;`（classes18）の clinit で、フィールド s1 に入る drawable id を 0x7f0804c7（ic_vector_chat_stroke）から **0x7f080546（ic_vector_email_stroke）** へ変える（1行。抜粋は [src/DmIconSnippets.smali](src/DmIconSnippets.smali)）
 2. 選択時: `res/drawable/ic_vector_chat.xml` の pathData を自作の塗り封筒（[src/DmIconEnvelope.xml](src/DmIconEnvelope.xml)）に差し替える。AXML の編集は文字列プールの再構築による外科編集で行い、他チャンクはバイト不変に保つ。編集後は aapt2 dump xmltree で新しい pathData が読めることを確認する
 3. 封筒ベクターは事前に描画して形を確認する（外形が email_stroke と揃っていること、フラップの V 字グルーヴが抜けていること）
 
-### B23. ゾンビフィルター: スレッド主の記録ゲート修正（jp24.7、classes19）
+### B23. ゾンビフィルター: スレッド主の記録ゲート修正（v5、classes19）
 
 スレッド主自身の返信が Z2 等で誤って隠れる不具合の修正（[SPEC.md](SPEC.md) §18）。
 
 1. 原因: スレッド主の記録は会話経路で開いた場合にしか行われず、別経路で開いたスレッドでは「スレッド主の返信」免除が効かなかった
 2. 修正: `NewXTimelineFilter.filterItem` の記録ゲートを `zombieThread || (verified 設定 && (filterTimeline || filterThread))` に拡張する**分岐命令1つの挿入**のみ（既存のチェック直後に条件分岐を1つ追加）。ゲートが偽の全ケースでは従来と同一動作になること、差分が当該ファイルの当該メソッドだけであることを確認する
 
-### B24. ゾンビフィルター: Z11' 外国語ベイト（jp24.8 / jp24.9、classes19 / classes21）
+### B24. ゾンビフィルター: Z11' 外国語ベイト（v5、classes19 / classes21）
 
 1. 拡張ソースに判定 `ZombieFilter.isForeignBait`（[src/ZombieFilter.java](src/ZombieFilter.java)）と設定キー `foreign_bait`（[src/ZombieSettings.java](src/ZombieSettings.java)）を追加し、グルー `JpForeignBaitCheck`（[src/JpForeignBaitCheck.java](src/JpForeignBaitCheck.java)）を新規クラスとして classes21 に追加する
-2. 評価器 `evaluateZombieReply` の所定位置（Z8 の後段）へ、グルー呼び出しの invoke を外科的に挿入する。**引数に渡す FilteredRepliesStore は、挿入地点で実際に store を保持しているレジスタから読むこと** — jp24.8 では前段ブロックが boolean に再利用済みのレジスタを store として渡し、VerifyError で起動不能になった。jp24.9 の納品形（退避先レジスタから死にレジスタへ移してから呼ぶ）を正とする
+2. 評価器 `evaluateZombieReply` の所定位置（Z8 の後段）へ、グルー呼び出しの invoke を外科的に挿入する。**引数に渡す FilteredRepliesStore は、挿入地点で実際に store を保持しているレジスタから読むこと** — 初期実装では前段ブロックが boolean に再利用済みのレジスタを store として渡し、VerifyError で起動不能になった。修正後の納品形（退避先レジスタから死にレジスタへ移してから呼ぶ）を正とする
 3. 施工後は必ず**レジスタ型ゲート**（「検証の作法」参照）を最終 dex に実行し、違反ゼロを確認する
 
-### B25. ゾンビフィルター: Z12 同じ投稿への2回目リプライ＋上部バー常時表示（jp24.10、classes19 / classes21 / classes.dex）
+### B25. ゾンビフィルター: Z12 同じ投稿への2回目リプライ＋上部バー常時表示（v5、classes19 / classes21 / classes.dex）
 
 1. Z12: グルー `JpDoubleReplyCheck`（[src/JpDoubleReplyCheck.java](src/JpDoubleReplyCheck.java)）を classes21 に新規追加し、設定キー `double_reply` を ZombieSettings に追加する。評価器への挿入は Z11' の直後（B24 と同じ外科方式＋レジスタ型ゲート必須）
-2. 上部バー: classes.dex の `Landroidx/compose/material3/zf;->b(F)V` を「引数を無視して対象フィールドへ常に 0.0f を書く」実装に書き換える（[SPEC.md](SPEC.md) §23）。再アセンブルの往復差分で、実質差分が当該メソッドのみであることを確認する。※ 本手順の dex は jp24.10 の APK には含めず、jp24.11（B26 の施工時）に初めて統合した経緯がある。現行仕様としては B26 以降のビルドに含まれる
+2. 上部バー: classes.dex の `Landroidx/compose/material3/zf;->b(F)V` を「引数を無視して対象フィールドへ常に 0.0f を書く」実装に書き換える（[SPEC.md](SPEC.md) §23）。再アセンブルの往復差分で、実質差分が当該メソッドのみであることを確認する。※ 本手順の dex は製作時の APK には含めず、B26 の施工時に初めて統合した経緯がある。現行仕様としては B26 以降に含まれる
 
-### B26. 指定アカウント非表示（jp24.11 / jp24.12、classes19 / classes21）
+### B26. 指定アカウント非表示（v5、classes19 / classes21）
 
 [SPEC.md](SPEC.md) §24 の実装。サーバーには一切触れない（ブロック API の呼び出しを入れないこと）。
 
 1. 拡張ソースに `BlockedAuthorsStore`（[src/BlockedAuthorsStore.java](src/BlockedAuthorsStore.java)）を新規追加する。**シードは各自の対象リストで置き換える**（本リポジトリ同梱版は空）。ZombieFilter に理由定数 `BLOCKED_AUTHOR`、ZombieSettings にトグルキー `blocked_authors`、FilterConfig にスナップショット＋規則ビット 0x200 を追加する
 2. 会話経路: `evaluateZombieReply` 内の除外条件（フォーカル／スレッド主／自スレッド返信）の後・Z1 の前に指定著者チェックを挿入する。**指定リストはホワイトリストより優先**させる。ゾンビマスター OFF でも効くよう、会話モジュールでは独立の評価（`evaluateBlockedReply`）も用意する
-3. TL 経路: モジュールの子投稿（filterModule）とモジュール直下（filterModuleItem）に著者チェックを追加する。対象は直接の著者に加え引用元・リポスト元の著者。⚠ filterModuleItem 側は、挿入ブロックが使うレジスタが引数シャッフルで上書きされた後の値になっていないか必ず確認すること（jp24.11〜24.12 ではこのブロックがデッドコード化していたのを jp24.13 で発見・修正した）
-4. 素のトップレベル投稿（jp24.12）: パス開始時に会話モジュールの entryId から会話ルート投稿 ID の集合を集めるヘルパー（`noteConversationRoots`、ThreadLocal 保持）を追加し、素の投稿には「会話ルート集合に含まれる投稿と文脈不明時は免除、それ以外は著者チェック」という形でチェックを入れる（フォーカル免除とセットでなければプロフィール対応にならない）
+3. TL 経路: モジュールの子投稿（filterModule）とモジュール直下（filterModuleItem）に著者チェックを追加する。対象は直接の著者に加え引用元・リポスト元の著者。⚠ filterModuleItem 側は、挿入ブロックが使うレジスタが引数シャッフルで上書きされた後の値になっていないか必ず確認すること（このブロックは導入当初デッドコード化していた。後に発見・修正済み）
+4. 素のトップレベル投稿（v5）: パス開始時に会話モジュールの entryId から会話ルート投稿 ID の集合を集めるヘルパー（`noteConversationRoots`、ThreadLocal 保持）を追加し、素の投稿には「会話ルート集合に含まれる投稿と文脈不明時は免除、それ以外は著者チェック」という形でチェックを入れる（フォーカル免除とセットでなければプロフィール対応にならない）
 5. 本体（NewXTimelineFilter）はパッチ注入ブリッジを含むため丸ごと差し替え禁止。新規ヘルパーの追加移植＋挿入箇所の外科編集で施工し、レジスタ型ゲートと相互参照監査を行う
 
-### B27. カテゴリ別ミュート（jp24.13 / jp24.13.1、classes19 / classes21）
+### B27. カテゴリ別ミュート（v5、classes19 / classes21）
 
 [SPEC.md](SPEC.md) §25 の実装。
 
 1. 拡張ソースに `MuteCategory` / `MuteCategoryStore`（[src/](src/) の同名 .java、プリセット5カテゴリのシード定義を含む）と設定 UI セクション（MuteCategorySettingsSection）を新規追加し、投稿フィルター画面のゾンビセクション直下に組み込む
 2. 判定は filterModule / filterModuleItem / filterObject の層（指定アカウント判定と同じ層）で行い、ヒット時は理由 `MUTE_CAT_<ID>:<一致語>` を必ず FilteredRepliesStore に記録する。FilterConfig にはスナップショットフィールドと sameAs への同一性チェックを追加する（外科的 smali 編集）
-3. ⚠ **sameAs 編集時の罠（jp24.13 初版の事故）**: 既存ブロックには引数レジスタを使い捨てにする比較（結果を boolean で受け直す）が含まれ得る。その後ろへ新しい同一性チェックを挿入すると、フィールドアクセスの対象が boolean 化したレジスタになって VerifyError になる。挿入前に各ブロックのレジスタ再定義を精査し、使い捨て先は死にレジスタへ逃がすこと。施工後は拡張済みレジスタ型ゲートで**変更した全クラスの全メソッド**を走査する（jp24.13.1 の納品条件）
+3. ⚠ **sameAs 編集時の罠（初版の事故）**: 既存ブロックには引数レジスタを使い捨てにする比較（結果を boolean で受け直す）が含まれ得る。その後ろへ新しい同一性チェックを挿入すると、フィールドアクセスの対象が boolean 化したレジスタになって VerifyError になる。挿入前に各ブロックのレジスタ再定義を精査し、使い捨て先は死にレジスタへ逃がすこと。施工後は拡張済みレジスタ型ゲートで**変更した全クラスの全メソッド**を走査する（納品条件）
 4. 「フィルタされた返信」ダイアログには理由行が無かったため、理由表示そのものを追加する（ゾンビ系ラベル＋指定アカウント＋カテゴリ「名前」：単語 の形式）
 
-### B28. 通知許可プロンプトの抑止（jp24.13.2、classes18）
+### B28. 通知許可プロンプトの抑止（v5、classes18）
 
 [SPEC.md](SPEC.md) §26 の実装。B3 と同じ XApplication の登録ブロックへの追加で足りる:
 
 1. `XApplication.onCreate` の patch override 登録ブロック（B3 の箇所）に、同一形式で `x_lite_notifications_permission_prompt_enabled` = false の登録を1ブロック追加する（const-string でキー、const/4 で false、registerPatchOverride 呼び出しの3命令。ブロック自身が使うレジスタは後続の元コードが読み取り前に再定義するものだけに限る）
-2. jp2 由来のシード2件（fullscreen 変種用／設定コールアウト用）は表示可否を決めないため、本手順の代替にはならない。決定者の第一ゲートであるマスタースイッチを固定するのが要点
+2. v1 由来のシード2件（fullscreen 変種用／設定コールアウト用）は表示可否を決めないため、本手順の代替にはならない。決定者の第一ゲートであるマスタースイッチを固定するのが要点
 
-### B29. 設定への到達性（jp24.13.3、classes17 / classes20 / classes21）
+### B29. 設定への到達性（v5、classes17 / classes20 / classes21）
 
 [SPEC.md](SPEC.md) §27 の実装。
 
@@ -293,7 +293,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
    - classes20: 設定 Activity（PikoSettingsActivity）の onCreate の新規作成パスで extra を消費し、正規遷移（openScreen）と同形のトランザクション（対象 Fragment の反射生成 → replace → addToBackStack → commit、フッター非表示を含む）を実行する。失敗時は捕捉してルート一覧表示にフォールバックし、再生成時は発火させない
 3. 表示ゲートは Piko設定行のトグルと共通になる（仕様として受容済み）
 
-### B30. 起動時の OS 通知許可リクエストの抑止（jp24.13.4、classes.dex）
+### B30. 起動時の OS 通知許可リクエストの抑止（v6、classes.dex）
 
 [SPEC.md](SPEC.md) §28 の実装。前提として B28（マスタースイッチの false 固定）が施工済みであること。スイッチ false の側にいる「起動時の直接リクエスト」の起動ブロックだけを無条件スキップにする、**1命令の分岐書き換え**:
 
@@ -303,18 +303,18 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: classes.dex は施工前に無変更再アセンブルが母体と**ビット一致**することを確認してから使う（一致しないツールチェーンでは施工しない）。`r.invoke` に対して編集前・編集後ともレジスタ型ゲート（「検証の作法」参照）を実行し PASS を確認する。残存スキャンとして、識別子 0x1c ＋ rw0 捕捉の組み合わせが全 dex で `r.invoke` のみに存在すること、起動ブロックが新 dex 内に無変更で残っていることを確認する。最終 dex の正規化 diff（ラベル改名・switch ペイロードのアライメント nop を除去）が分岐命令1行のみであること
 
-### B31. 送信完了バナーのクラシック化（jp24.13.5、classes6）
+### B31. 送信完了バナーのクラシック化（v6、classes6）
 
-[SPEC.md](SPEC.md) §29 の実装。リクエストモデルには色フィールドが無く、レンダラの色はテーマトークン固定・アイコンは単色ティントのため、**自前オーバーレイへの置き換え**が唯一の経路（jp15 の Arc と同じ「合成に触れず通常 View で出す」方式）:
+[SPEC.md](SPEC.md) §29 の実装。リクエストモデルには色フィールドが無く、レンダラの色はテーマトークン固定・アイコンは単色ティントのため、**自前オーバーレイへの置き換え**が唯一の経路（プル・トゥ・リフレッシュの Arc と同じ「合成に触れず通常 View で出す」方式）:
 
 1. **ヘルパークラスを用意する**（全文は [src/](src/) に同梱）: `BannerUi.java`（表示実体。decorView 上の通常 View で、色・寸法はクラス内定数 — SPEC §29 の値）を `javac -source 8 -target 8` → `d8 --min-api 29` でコンパイルし smali 化する。手書きグルー `SentBanner.smali` / `SentBanner$k.smali` / `SentBanner$Fin.smali`（提示役と同一の suspend 契約を実装する状態マシン＋結果受け渡し）と合わせ、パッケージ `piko/jp135` として **classes6** に追加する
 2. **提示呼び出しの差し替え（classes6、1命令のみ）**: `com/x/composer/upload/v2/notifications/n` の `c` メソッド内で、送信完了ファミリーのリクエストをネイティブ提示 `n->e(api/a, api/n, ContinuationImpl)` へ渡している呼び出しを、`invoke-static Lpiko/jp135/SentBanner;->show(n, api/a, api/n, ContinuationImpl)` に差し替える。引数レジスタは元の呼び出しと同一に保つ。**n 内のもう1つの `n.e` 呼び出し（エラー系など別経路）は変更しない** — 置き換え範囲は送信完了ファミリーだけに限る
-3. **Activity の供給（classes6、+1命令）**: jp15 の `Lpiko/jp15/Arc;->attach` の末尾に `invoke-static SentBanner.attach(Activity)` の転送を1命令追加する（WeakReference で保持。Arc 本体の動作は変えない）
+3. **Activity の供給（classes6、+1命令）**: `Lpiko/jp15/Arc;->attach` の末尾に `invoke-static SentBanner.attach(Activity)` の転送を1命令追加する（WeakReference で保持。Arc 本体の動作は変えない）
 4. ヘルパー側の契約（同梱ソースが正）: Activity と表示文言（リクエスト内の文言リソース）が取れ、他のバナーが表示中でなければオーバーレイを表示して suspend する。いずれか欠ければ**その場でネイティブ提示 `n.e` に委譲**する。表示中の追加送信は即座に AutoDismiss で完了する。終了コード（タップ = MessageClick／時間切れ等 = AutoDismiss）は提示役本来の結果処理がそのまま解釈するため、タップ時の遷移はネイティブと同一になる。コールバックは必ずメインスレッド投稿経由で非同期に届ける（呼び出し元のフレーム内では発火させない）
 
 検証: classes6 は参照ツールチェーンでビット一致の往復にならないため、B29 の classes17 / 20 と同じ**意味的同一性**（再アセンブル dex の逆アセンブルが母体ツリーと diff 0 件）を確認してから施工する。手書き smali の全メソッドと差し替え先 `n.c` に対して、最終 dex 上でレジスタ型ゲートを実行し PASS を確認する（既知の偽陽性が2種ある: Arc.attach の指摘は母体でも同一に出る既存のもの、BannerUi の `const-wide/16` 由来の指摘は d8 の正規出力に対するチェッカのモデル化漏れ — いずれも母体との比較で「増えていない」ことを確認する）。編集ツリーの diff が n.smali（1命令）／Arc.smali（+1命令）／新規 `piko/jp135/` のみであること。前段 APK との CRC 差分が classes6.dex ＋ META-INF のみであること
 
-### B32. コンポーザーのブースト・アップセルの抑止（jp24.13.6、classes18）
+### B32. コンポーザーのブースト・アップセルの抑止（v6、classes18）
 
 [SPEC.md](SPEC.md) §30 の実装。B28 と同じ XApplication の登録ブロックへの追加で足りる:
 
@@ -323,7 +323,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: classes18 は施工前に無変更再アセンブルが母体とビット一致することを確認する。XApplication の全メソッドに対してレジスタ型ゲートを実行し PASS を確認する。陽性対照として、新しい classes18 にフラグ文字列が1件存在することを確認する
 
-### B33. Explore ランディングのニュース／トレンド除去（jp24.13.7、classes19）
+### B33. Explore ランディングのニュース／トレンド除去（v7、classes19）
 
 [SPEC.md](SPEC.md) §31 の実装。セクションを制御するフラグは存在しないため、既存のタイムラインフィルタと同じ入口で落とす:
 
@@ -332,7 +332,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: classes19 のラウンドトリップ往復がビット一致することを先に確認する。最終 dex の正規化 diff が `NewXTimelineFilter` と `g2` の2ファイルのみであること、レジスタ型ゲート PASS、CRC 差分が classes19.dex のみであること。JVM ハーネスで除去形（素／ラッパー／モジュール子／部分残存／全空／無変更時の同一オブジェクト）を検証する
 
-### B34. Explore カテゴリタブへの拡張と広告バナー除去（jp24.13.8、classes6 / classes19）
+### B34. Explore カテゴリタブへの拡張と広告バナー除去（v7、classes6 / classes19）
 
 [SPEC.md](SPEC.md) §32 の実装:
 
@@ -341,7 +341,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: classes6 の正規化 diff が `com/x/home/tabbed/c.smali` のみ（分岐1＋ラベル1）であること。両 dex のレジスタ型ゲート PASS。CRC 差分が classes6.dex ＋ classes19.dex のみであること
 
-### B35. おすすめキープフィルター（jp24.13.9、classes19 / classes21）
+### B35. おすすめキープフィルター（v7、classes19 / classes21）
 
 [SPEC.md](SPEC.md) §33 の実装。新規ファミリーは classes21、入口は B33 の `filterExploreItems`:
 
@@ -356,7 +356,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 公開版ではこの手順を提供しない（SPEC §34 の注記参照）。
 
-### B37. 英字トークンの単語境界マッチと種の見直し（jp24.13.11、classes21）
+### B37. 英字トークンの単語境界マッチと種の見直し（v7、classes21）
 
 [SPEC.md](SPEC.md) §35 の実装。`RecommendKeepStore` の語句マッチャーのみ:
 
@@ -365,7 +365,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: JVM ハーネスで境界ケース（単語内包・CamelCase ハッシュタグ・複数形）を確認する。CRC 差分が classes21.dex のみ
 
-### B38. カテゴリプリセット追加 第1弾（jp24.13.12、classes21）
+### B38. カテゴリプリセット追加 第1弾（v7、classes21）
 
 [SPEC.md](SPEC.md) §36 の実装。`MuteCategoryStore` のみ（設定 UI・理由ラベル・判定側は汎用実装のため無変更）:
 
@@ -374,7 +374,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: JVM ハーネスで新規プリセットの存在・既定値・移行の冪等性・編集済み文書の不変を確認する。CRC 差分が classes21.dex のみ
 
-### B39. 宗教・移民プリセットと多言語種拡張（jp24.13.13、classes21）
+### B39. 宗教・移民プリセットと多言語種拡張（v7、classes21）
 
 [SPEC.md](SPEC.md) §37 の実装。`MuteCategoryStore` のみ:
 
@@ -383,7 +383,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: JVM ハーネスで完全一致時のみ置換・編集済みは無変更・冪等を確認する。CRC 差分が classes21.dex のみ
 
-### B40. 評価ポップアップの抑制と「地域・原発」プリセット（jp24.13.14、classes18 / classes21）
+### B40. 評価ポップアップの抑制と「地域・原発」プリセット（v7、classes18 / classes21）
 
 [SPEC.md](SPEC.md) §38 の実装:
 
@@ -392,7 +392,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: classes18 は B32 と同じ作法（往復ビット一致、XApplication 全メソッドのレジスタ型ゲート、フラグ文字列の陽性対照）。CRC 差分が classes18.dex ＋ classes21.dex のみ
 
-### B41. 検索候補の指定アカウント非表示と「男女分断」（jp24.13.15、classes6 / classes21）
+### B41. 検索候補の指定アカウント非表示と「男女分断」（v7、classes6 / classes21）
 
 [SPEC.md](SPEC.md) §39 の実装:
 
@@ -402,7 +402,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: classes6 の正規化 diff が `f.smali` のみ（挿入8命令＋ラベル付け替えのみ）であること。ヘルパーと f の全メソッドにレジスタ型ゲート PASS。JVM ハーネスで混合／ユーザーのみの除去・クエリ候補の素通し・同一オブジェクト返却を確認する。CRC 差分が classes6.dex ＋ classes21.dex のみ
 
-### B42. カテゴリ照合への展開URL追加と「誘導・釣り」プリセット（jp24.13.16、classes19 / classes21）
+### B42. カテゴリ照合への展開URL追加と「誘導・釣り」プリセット（v7、classes19 / classes21）
 
 [SPEC.md](SPEC.md) §40 の実装:
 
@@ -412,7 +412,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: JVM ハーネスで URL 照合（本文／引用、大文字小文字、t.co 単体では誤爆しない、無害ドメインは通過、スコープ OFF 時は対象外、理由形式）を確認する。両 dex の正規化 diff が対象ファイルのみ、レジスタ型ゲート PASS、CRC 差分が classes19.dex ＋ classes21.dex のみ
 
-### B43. 指定アカウント ID エディタと JSON バンドル入出力（jp24.13.17、classes21 ほか）
+### B43. 指定アカウント ID エディタと JSON バンドル入出力（v7、classes21 ほか）
 
 [SPEC.md](SPEC.md) §41 の実装:
 
@@ -423,7 +423,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: JVM ハーネスでエディタ検証・seed-once・書き出し形状（blockedAuthors / followedCache / diag が文字列として現れないこと）・往復・セクション単位の失敗分離・なりすまし補正を確認する。レジスタ型ゲートは変更した全クラス（PostFilterFragment の外科メソッド含む）で PASS。CRC 差分が classes21.dex のみ
 
-### B44. キープフィルター診断の修正（jp24.13.18、classes21）
+### B44. キープフィルター診断の修正（v7、classes21）
 
 [SPEC.md](SPEC.md) §42 の実装。B35 の診断定義の差し替え:
 
@@ -434,7 +434,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: JVM ハーネスで旧バグ再現（フラグ全滅でも ID が取れれば TRUSTED）・真の停止（ID ゼロで DEAD が永続）・並行マージの単調性・移行の一度きりを確認する。最終 dex の正規化 diff が対象3ファイルのみ、レジスタ型ゲート PASS、CRC 差分が classes21.dex のみ
 
-### B45. キープフィルターのページ単位プリスキャン fail-open（jp24.13.19、classes19 / classes21）
+### B45. キープフィルターのページ単位プリスキャン fail-open（v7、classes19 / classes21）
 
 [SPEC.md](SPEC.md) §43 の実装:
 
@@ -443,7 +443,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: JVM ハーネスで信号あり（従来動作）／信号ゼロ（同一オブジェクト返却・記録ゼロ・メモ不変）／フラグのみ信号／複数アカウントの和集合キャッシュ挙動／プリスキャン例外時を確認する。両 dex の正規化 diff が対象ファイルのみ、レジスタ型ゲート PASS、CRC 差分が classes19.dex ＋ classes21.dex のみ
 
-### B46. おすすめキープフィルターのアカウント別化（jp24.13.20、classes19 / classes21）
+### B46. おすすめキープフィルターのアカウント別化（v8、classes19 / classes21）
 
 [SPEC.md](SPEC.md) §44 の実装:
 
@@ -453,7 +453,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: JVM ハーネスで移行（破棄・一度きり）／分離／未判定（収穫で文書自体が作られないこと）／判定メモの漏れ／比率の分離／LRU 追い出し／入出力（export にアカウント別データが含まれないこと）を確認する。両 dex の正規化 diff が対象ファイルのみ、レジスタ型ゲート PASS
 
-### B47. 設定スクロール修正／単語一括追加／フォロー中「最新」固定／ページ収量ガード（jp24.13.21、classes6 / classes19 / classes21）
+### B47. 設定スクロール修正／単語一括追加／フォロー中「最新」固定／ページ収量ガード（v8、classes6 / classes19 / classes21）
 
 [SPEC.md](SPEC.md) §45 の実装:
 
@@ -464,7 +464,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: JVM ハーネスで分割・収量（救済／適用／境界）・アカウント別回帰を確認する。CRC 差分が対象 dex のみ、レジスタ型ゲート PASS
 
-### B48. メディア系3機能（jp24.13.22、classes17 / classes19 / classes20 / classes21）
+### B48. メディア系3機能（v8、classes17 / classes19 / classes20 / classes21）
 
 [SPEC.md](SPEC.md) §46 の実装:
 
@@ -474,14 +474,14 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: JVM ハーネスで競合解決（各選択肢・Activity なし・例外時）とインデックス（重複排除・上限・破損耐性）を確認する。変更全クラスでレジスタ型ゲート PASS、最終 dex の正規化 diff が意図したファイルのみ
 
-### B49. 設定リソース名の修正と resname_check ゲート（jp24.13.22.1、classes19 / resources.arsc）
+### B49. 設定リソース名の修正と resname_check ゲート（v8、classes19 / resources.arsc）
 
 [SPEC.md](SPEC.md) §47 の実装:
 
 1. 設定レジストリへの登録で title / summary / icon に渡すのは**文字列リソース名**であり、表示文言そのものではない。B48 で追加した2項目の4文字列を正規名へ差し替え、対応する文字列リソースを arsc に追加する（既存エントリのバイトを変えない正規のテーブル成長手順で）
 2. **常設ゲート**: `resname_check`（arsc からリソース名集合を構築し、登録引数・リソース取得 API・`getIdentifier` の全参照を実在照合。リソース名位置の非 ASCII リテラルは無条件 FAIL）を最終 APK に対して実行し、不合格ゼロを確認する。設定項目を触るビルドでは必須
 
-### B50. 認証 API の実在化とルール一覧のデータ統一（jp24.13.22.2、classes21）
+### B50. 認証 API の実在化とルール一覧のデータ統一（v8、classes21）
 
 [SPEC.md](SPEC.md) §48 の実装:
 
@@ -490,7 +490,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: テストダブルで旧形状のクラッシュ再現と新形状の一致を確認する。レジスタ型ゲート・resname_check PASS、CRC 差分が classes21.dex のみ
 
-### B51. 比率ガードと列挙の段階化（jp24.13.23、classes21）
+### B51. 比率ガードと列挙の段階化（v8、classes21）
 
 [SPEC.md](SPEC.md) §49 の実装:
 
@@ -499,7 +499,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: ハーネスで比率の真理表と包含関係（従来条件は比率条件に含まれる）、境界（ちょうど半分は適用）を確認する。正規化 diff が対象2クラスのみ
 
-### B52. 保存メディアの SAF 列挙（jp24.13.24、classes19 / classes21 / resources.arsc）
+### B52. 保存メディアの SAF 列挙（v8、classes19 / classes21 / resources.arsc）
 
 [SPEC.md](SPEC.md) §50 の実装:
 
@@ -509,7 +509,7 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: JVM ハーネスで隠し名・MIME 受理・重複排除キー・先勝ちマージを確認する。resname_check 0 FAIL、CRC 差分が classes19.dex / classes21.dex / resources.arsc のみ
 
-### B53. フォルダ許可の永続化を Activity 側へ（jp24.13.24.1、classes20 / classes21）
+### B53. フォルダ許可の永続化を Activity 側へ（v8、classes20 / classes21）
 
 [SPEC.md](SPEC.md) §51 の実装:
 
@@ -518,14 +518,14 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 
 検証: JVM ハーネス（Android 表面のフェイク＋インメモリレジストリ）で、コールバック喪失（プロセス再生成相当）でも Activity 側で保存されること、従来フローの無変更、キャンセル・書込み不可・古い Intent の各場合を確認する。CRC 差分が classes20.dex / classes21.dex のみ
 
-### B54. 梱包アライメントの修正（jp24.13.24.2、梱包のみ）
+### B54. 梱包アライメントの修正（v8、梱包のみ）
 
 [SPEC.md](SPEC.md) §52 の実装。内容変更なし:
 
 1. 署名済み APK を素材に raw コピーで再構築する（圧縮データはバイト単位でコピー）。STORED エントリの extra は apksig 形式に統一する: `0xD935` ペイロード = uint16 のアライメント値（lib/ 配下は 4096、その他は 4）＋ゼロ詰め。パディング量は apksig の整列式に合わせる
 2. **必須ゲート**: 最終署名 APK で (a) STORED .so 全件のデータ開始位置 % 4096 == 0、(b) 元 APK との全エントリ CRC 一致、(c) testzip クリーン、を実測する。再梱包を伴うビルドでは毎回行う
 
-### B55. 設定保存 API の実在化と linkage_check ゲート（jp24.13.24.3、classes20 / classes21）
+### B55. 設定保存 API の実在化と linkage_check ゲート（v8、classes20 / classes21）
 
 [SPEC.md](SPEC.md) §53 の実装:
 
@@ -544,44 +544,44 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 ## 検証の作法（毎回行うこと）
 
 - 施工前の dex は、無変更で再構築するとバイト一致すること（ラウンドトリップ再現性）を先に確認してから編集する。再現しない dex（ツールチェーン製法が違うもの）は全面再構築を避け、B11 のような最小バイナリパッチに切り替える
-- **ブリッジ走査（jp24.5 で必須化）**: 拡張クラスの本体を差し替える前に、出荷バイナリで「実処理＋ `unpatchedBridge` の throw」を両方含むメソッドを洗い出す。該当クラスはメソッド単位のトランスプラントか smali 直接編集のみで触り、差し替え後にブリッジの実処理が残っていることを確認する。メソッド集合・署名・アクセスフラグの一致だけでは不十分
-- **レジスタ型ゲート（jp24.9 で新設・jp24.13.1 で拡張、必須）**: 既存メソッドへ invoke を挿入したり引数レジスタに触れたりしたら、最終 dex に対してレジスタ型検査（smali の抽象解釈で、invoke 引数および iget / iput / aget / aput / array-length / instance-of / monitor / throw / check-cast のオブジェクトレジスタについて、合流点での型カテゴリ衝突を検出する）を実行し、違反ゼロを確認する。検査は名前が一致する**全メソッド**を対象にする（ブリッジ合成メソッドだけを掴んで「PASS」にしない）。jp24.8（挿入レジスタの型競合）と jp24.13（引数レジスタの使い捨て再定義）の2度の VerifyError 事故を受けた必須工程で、両事故の壊れたコードに対して ART と同一の指摘で FAIL することを確認済み
+- **ブリッジ走査（v4 で必須化）**: 拡張クラスの本体を差し替える前に、出荷バイナリで「実処理＋ `unpatchedBridge` の throw」を両方含むメソッドを洗い出す。該当クラスはメソッド単位のトランスプラントか smali 直接編集のみで触り、差し替え後にブリッジの実処理が残っていることを確認する。メソッド集合・署名・アクセスフラグの一致だけでは不十分
+- **レジスタ型ゲート（v5 で新設・拡張、必須）**: 既存メソッドへ invoke を挿入したり引数レジスタに触れたりしたら、最終 dex に対してレジスタ型検査（smali の抽象解釈で、invoke 引数および iget / iput / aget / aput / array-length / instance-of / monitor / throw / check-cast のオブジェクトレジスタについて、合流点での型カテゴリ衝突を検出する）を実行し、違反ゼロを確認する。検査は名前が一致する**全メソッド**を対象にする（ブリッジ合成メソッドだけを掴んで「PASS」にしない）。2度の VerifyError 事故（挿入レジスタの型競合／引数レジスタの使い捨て再定義）を受けた必須工程で、両事故の壊れたコードに対して ART と同一の指摘で FAIL することを確認済み
 - 分岐や goto を含むメソッドを編集したら、レジスタ生存性スキャンを行い、合流点で未定義のレジスタが無いことを確認する（B17 の教訓）
 - ファミリー差し替え後は、全クラス相互参照監査でベースライン比の新規欠落ゼロを確認する
 - 各段階で、前段の APK との zip エントリ差分（CRC 比較）が「意図したエントリだけ」であることを assert する
 - 最終 APK から編集対象 dex を再展開し、意図した変更だけが入っていることを再確認する
-- **リソース名ゲート（jp24.13.22.1 で新設、必須）**: 設定項目の登録・追加を触ったら、最終 APK に対して `resname_check`（登録引数・リソース取得 API・`getIdentifier` の参照を arsc の実在名と照合。リソース名位置の非 ASCII リテラルは無条件 FAIL）を実行し、不合格ゼロを確認する。表示文言とリソース名を取り違えた jp24.13.22 の起動不能事故を受けた必須工程
-- **連携ゲート（jp24.13.24.3 で新設、必須）**: 拡張コードが発行する全メソッド／フィールド参照について、参照先シグネチャが出荷 dex 群＋フレームワーク表面に実在することを照合する（`linkage_check`）。コンパイル用スタブやハーネスのフェイクは出荷形状に合わせ、存在しない API 表面を提供しない。jp24.13.22.2（フレームワーク API）と jp24.13.24.3（設定保存 API）の2度の「コンパイルが通るが実機に無いメソッド」事故を受けた必須工程で、旧ビルドに対して実機バグだけを正確に検出することを確認済み
-- **アライメントゲート（jp24.13.24.2 で新設、再梱包時に必須）**: 最終署名 APK で STORED .so 全件のデータ開始位置が 4096 の倍数であることを実測する（B54）。署名は配置をずらし得るため、署名後の実物で測ること
-- **分岐アサーション（jp24.13.24.7.3 で新設、smali スプライスを含むビルドで必須）**: smali スプライスで条件分岐を含むコードを組み込んだら、最終 dex の逆アセンブルに対して、分岐先とフォールスルーで得られる値・経路の意味論を静的にアサートする。Java ミラー（ソース）が正しくてもスプライス側で分岐が反転し得て、JVM ハーネスはミラーをモデル化するため検出できない（jp24.13.24.7.2 で実際に、フォルダ選択の分岐反転がインデックス照合を常時不一致にしていた）。検査は壊れた前版に対して正しく不合格になること（ネガティブコントロール）を確認してから使う
+- **リソース名ゲート（v8 で新設、必須）**: 設定項目の登録・追加を触ったら、最終 APK に対して `resname_check`（登録引数・リソース取得 API・`getIdentifier` の参照を arsc の実在名と照合。リソース名位置の非 ASCII リテラルは無条件 FAIL）を実行し、不合格ゼロを確認する。表示文言とリソース名を取り違えた起動不能事故を受けた必須工程
+- **連携ゲート（v8 で新設、必須）**: 拡張コードが発行する全メソッド／フィールド参照について、参照先シグネチャが出荷 dex 群＋フレームワーク表面に実在することを照合する（`linkage_check`）。コンパイル用スタブやハーネスのフェイクは出荷形状に合わせ、存在しない API 表面を提供しない。2度の「コンパイルが通るが実機に無いメソッド」事故（フレームワーク API／設定保存 API）を受けた必須工程で、旧ビルドに対して実機バグだけを正確に検出することを確認済み
+- **アライメントゲート（v8 で新設、再梱包時に必須）**: 最終署名 APK で STORED .so 全件のデータ開始位置が 4096 の倍数であることを実測する（B54）。署名は配置をずらし得るため、署名後の実物で測ること
+- **分岐アサーション（v10 で新設、smali スプライスを含むビルドで必須）**: smali スプライスで条件分岐を含むコードを組み込んだら、最終 dex の逆アセンブルに対して、分岐先とフォールスルーで得られる値・経路の意味論を静的にアサートする。Java ミラー（ソース）が正しくてもスプライス側で分岐が反転し得て、JVM ハーネスはミラーをモデル化するため検出できない（実際に、フォルダ選択の分岐反転がインデックス照合を常時不一致にしていた事例がある）。検査は壊れた前版に対して正しく不合格になること（ネガティブコントロール）を確認してから使う
 
-### B56. フィルターバンドルのリクエストコード移行（jp24.13.24.4、classes21）
+### B56. フィルターバンドルのリクエストコード移行（v9、classes21）
 `FilterBundleImportExport` のファイル入出力リクエストコード定数を、取り込み 0x5042 → **0x5071**、書き出し 0x5052 → **0x5072** に変更する（上流 SettingsBackupRestore との衝突回避。コード空間の全数確認: BackupRestore 0x5042/0x5052、FeatureSwitch 0x5046/0x5056、UpdateFont 0x5061/0x5062、本バンドル 0x5071/0x5072）。src/FilterBundleImportExport.java は移行後の状態。
 
-### B57. フィルターバンドルの「追加（マージ）」取り込み（jp24.13.24.5、classes21）
+### B57. フィルターバンドルの「追加（マージ）」取り込み（v9、classes21）
 `FilterBundleImportExport` に検証→モード選択（上書き／追加／キャンセル）→適用の流れと完了サマリを追加し、各ストアにマージ用メソッドを追加する（`MuteCategoryStore.mergeFromImport`、`PostFilterRuleStore.mergeFromImport`、`BlockedAuthorsStore.addAll`、`RecommendKeepStore.mergeProjectionFromImport`）。意味論は SPEC §55。あわせて書き出しの `exportedBy` を "jp24.13.24.5" に更新。src/ の各ファイルは本手順適用後の状態。
 
-### B58. ドロワー項目フィルターと ResourceUtils のキャッシュ化（jp24.13.24.6、classes20 / classes21）
+### B58. ドロワー項目フィルターと ResourceUtils のキャッシュ化（v9、classes20 / classes21）
 - classes21: `app/morphe/extension/newx/misc/DrawerItemFilter` を src/DrawerItemFilter.java の内容に差し替える（非表示オプション → 解決済みタイトル集合の static キャッシュ。キー = 集合のコピー＋先頭ロケールの言語タグ。二重チェックロック。項目単位の失敗隔離は維持）。
 - classes20: `app/morphe/extension/shared/ResourceUtils` は Java ソースが存在しないため smali を直接編集する。`getIdentifier(Context, ResourceType, String)`（getStringOrThrow の中央経路）に static ConcurrentHashMap キャッシュを追加する。キー = 型文字列 + ":" + 名前。成功結果のみ保存し、例外経路は従来どおり handleException を経て 0 を返しキャッシュに入れない。`<clinit>` でマップを初期化する static フィールドを追加する（他の static 初期値は従来どおり）。getSystemIdentifier（android パッケージ側）は対象外。
 
-### B59. DL 確認バイパス設定とビューアのタブ／削除（jp24.13.24.7、classes19 / classes21 / resources.arsc）
+### B59. DL 確認バイパス設定とビューアのタブ／削除（v10、classes19 / classes21 / resources.arsc）
 [SPEC.md](SPEC.md) §57 の実装:
 1. **バイパス設定（classes19 / resources.arsc）**: 設定キー `newx.content.inline_download_skip_conflict_confirmation`（boolean、既定 OFF）を、B48 の確認トグル（`newx.content.inline_download_ask_on_conflict`）と同じグループ `newx.post_actions_media.inline_download` の直後に登録する。文字列リソース `piko_newx_inline_download_skip_conflict_confirmation_title`（EN "Download without confirmation" / JA「DLの確認をせずそのままダウンロード」）と `piko_newx_inline_download_skip_conflict_confirmation_summary`（EN "When a file with the same name already exists, save the download under a new name without asking" / JA「同じ名前のファイルが既にあるとき、確認せずに別名で保存します」）を arsc に追加する（既存エントリのバイトを変えない正規のテーブル成長手順で。B49 のリソース名規則に従い、登録後に resname_check を必ず通す）。読取アクセサ `DownloadSettings.skipConflictConfirmation()` は、コード生成形状が異なるため**再コンパイルせず smali スプライス**で追加する（DownloadSettings は B61 の JpMediaStoreDestination と同じ先例に従う）
 2. **バイパス分岐（classes21）**: `ConflictResolver.resolve()` の冒頭でバイパスを判定する。ON かつ同名ファイルが存在すれば RENAME を即返し（宛先側が連番を付ける）、それ以外は従来経路（確認トグル→存在チェック→プロンプト）。src/ConflictResolver.java は適用後の状態
 3. **ビューアのタブ／削除（classes21）**: `SavedMediaFragment` にタブ帯（画像／動画／GIF＋件数、切替は再スキャンなし）と、セル長押し→確認ダイアログ→削除（SAF は `DocumentsContract.deleteDocument`、MediaStore 由来は ContentResolver.delete）を追加する。分類（`tabFor`）と削除可否のスコープガード（`canDelete`: 列挙済み URI のみ、SAF は列挙元ツリーが許可済みであること）は純粋判定として `SavedMediaSaf` に置く。src/SavedMediaFragment.java / src/SavedMediaSaf.java は適用後の状態
 
-### B60. 重複ダイアログの Activity プローブ再試行（jp24.13.24.7.1、classes21）
+### B60. 重複ダイアログの Activity プローブ再試行（v10、classes21）
 [SPEC.md](SPEC.md) §58 の実装。`ConflictResolver` のプロンプト経路を、単発探索から「探索を最大41回・50ms 間隔で再試行（初回は即時）→ プロンプトは最大2ラウンド（表示中にホストが finish / destroy された場合のみ後継 Activity で再表示）」に変える。生きているホストでの dismiss / タイムアウトは従来どおりキャンセル（SKIP）。最終フォールバック（設定ポリシー）は温存し、到達時に追跡 Activity の状態をログへ出す。src/ConflictResolver.java は適用後の状態
 
-### B61. 重複検出へのダウンロードインデックス併用（jp24.13.24.7.2、classes21）
+### B61. 重複検出へのダウンロードインデックス併用（v10、classes21）
 [SPEC.md](SPEC.md) §59 の実装:
 1. `SavedMediaStore` に名前＋MIME 種別の照合（`findNamed` / `hasNamed`。MIME なしエントリは決して一致しない fail-closed、最新順）を追加する。src/SavedMediaStore.java は適用後の状態
 2. `ConflictResolver.exists()` の内蔵フォルダ宛てを「MediaStore 照会 OR インデックス照会（`SavedMediaStore.hasNamed`、fail-soft）」に変える。SAF 宛ては不変。メディアスキャンの誘発・MediaStore 行の作成はしない
 3. `JpMediaStoreDestination` は**再コンパイルせず smali スプライス**する: `reserve()` の候補ループで MediaStore 照会が外れたとき、新規メソッド `findIndexedItem` にフォールバックする。相対パスが種別のベースフォルダ（画像 `Pictures/Twitter/` / 動画 `Movies/Twitter/`）と完全一致する場合のみインデックスを引き、命中時は記録 Uri を既存ファイルとして返す（SKIP＝真のスキップ、RENAME＝候補送り、OVERWRITE＝記録 Uri の削除→insert が働くようになる。サブパスは従来どおり照会のみ）。src/JpMediaStoreDestination.java は同内容のミラー
 4. `SavedMediaFragment` のインデックス剪定を修理する: 行プローブ失敗だけではエントリを消さず、SAF 列挙で同名・同種のファイルが実在する場合は保持する（照合キーは名前＋種別）
 
-### B62. 保存側の分岐修正と動画プレイヤーの自前化（jp24.13.24.7.3、classes21）
+### B62. 保存側の分岐修正と動画プレイヤーの自前化（v10、classes21）
 [SPEC.md](SPEC.md) §60 の実装:
 1. **分岐修正（smali スプライス）**: B61 の `findIndexedItem` のベースフォルダ選択の分岐を正す — 動画コレクション（パスに `/video/` を含む）のとき `Movies/Twitter/`、それ以外のとき `Pictures/Twitter/` が選ばれる向きにする（24.7.2 の出荷スプライスはこれが反転していた）。スプライスを再生成する場合は修正済みテンプレートを使うこと。あわせて「検証の作法」の**分岐アサーション**（最終 dex の逆アセンブルに対する静的検査＋ネガティブコントロール）を必ず実施する
 2. **動画プレイヤー（Java 再コンパイル）**: `SavedMediaFragment.openVideo` の `MediaController`（`setAnchorView` のオーバーレイ配置）を廃し、ダイアログ本体と同じレイアウトに乗る自前コントローラに置き換える: 縦 LinearLayout = VideoView（240dp）／ボタン行（⏮ ▶⏸ ⏭、gravity CENTER）／時刻ラベル（中央、「00:00 / 00:01」形式）／SeekBar（フル幅、標準の対称つまみパディング）。Handler で 500ms ごとに進捗同期し、ドラッグ中はユーザー操作を優先、完了時は再生ボタンとつまみをリセット、ダイアログを閉じたら stopPlayback とコールバック除去を行う。src/SavedMediaFragment.java は適用後の状態
