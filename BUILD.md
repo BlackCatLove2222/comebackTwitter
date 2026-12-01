@@ -1,6 +1,6 @@
 # BUILD — 適用・ビルド手順
 
-comebackTwitter の v7 仕様を再現する手順です。全体は2段階:
+comebackTwitter の v11 仕様を再現する手順です。全体は2段階:
 
 - **手順 A（バンドルで完結）**: Morphe でパッチバンドルを当てる。日本語化と基本構成はここまでで入る
 - **手順 B（後処理）**: パッチ済み APK に対して、バンドルでは表現できない変更を dex / リソースレベルで追加する。v3 仕様の残りはほぼすべてここ（例外: B14 はバンドル表現が正規形、B15 は一部がバンドル表現可能。B17 は任意の上級手順）
@@ -37,7 +37,7 @@ java -jar morphe-desktop-<version>-all.jar patch \
   <自分の X 12.41.0-prod.01 .apkm>
 ```
 
-期待結果: **48 パッチ適用 / 失敗 0**。この時点で、パッケージ名・ラベル・日本語化（リソース＋拡張文字列）は仕様どおりになる。
+期待結果: **49 パッチ適用 / 失敗 0**。この時点で、パッケージ名・ラベル・日本語化（リソース＋拡張文字列）と GIF アバター（[SPEC.md](SPEC.md) §62。バンドル内パッチ「NewX: GIF avatar」が担い、後処理は不要）は仕様どおりになる。
 
 ## 手順 B — 後処理（バンドル外の変更）
 
@@ -585,6 +585,15 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 [SPEC.md](SPEC.md) §60 の実装:
 1. **分岐修正（smali スプライス）**: B61 の `findIndexedItem` のベースフォルダ選択の分岐を正す — 動画コレクション（パスに `/video/` を含む）のとき `Movies/Twitter/`、それ以外のとき `Pictures/Twitter/` が選ばれる向きにする（24.7.2 の出荷スプライスはこれが反転していた）。スプライスを再生成する場合は修正済みテンプレートを使うこと。あわせて「検証の作法」の**分岐アサーション**（最終 dex の逆アセンブルに対する静的検査＋ネガティブコントロール）を必ず実施する
 2. **動画プレイヤー（Java 再コンパイル）**: `SavedMediaFragment.openVideo` の `MediaController`（`setAnchorView` のオーバーレイ配置）を廃し、ダイアログ本体と同じレイアウトに乗る自前コントローラに置き換える: 縦 LinearLayout = VideoView（240dp）／ボタン行（⏮ ▶⏸ ⏭、gravity CENTER）／時刻ラベル（中央、「00:00 / 00:01」形式）／SeekBar（フル幅、標準の対称つまみパディング）。Handler で 500ms ごとに進捗同期し、ドラッグ中はユーザー操作を優先、完了時は再生ボタンとつまみをリセット、ダイアログを閉じたら stopPlayback とコールバック除去を行う。src/SavedMediaFragment.java は適用後の状態
+
+### B63. 自分関連の投稿のフィルター免除（v11、classes19 / classes21）
+
+[SPEC.md](SPEC.md) §61 の実装。拡張側の2ファイルを差し替える（同梱の src/ のファイルが本手順適用後の状態）:
+
+1. **classes19 `NewXTimelineFilter`**: 述語 `isSelfRelatedPost(post, modelAccess, viewerId)` を新設し、判定入口5箇所（filterItem / filterModuleItem / filterObject / filterModule / gateDropsPost）にガードを入れる。免除で通過した投稿は記録せず、メモ化もしない（markUncacheable）
+2. **classes21 `TimelineModelAccess`**: 返信先ユーザー ID とメンション実体のユーザー ID を読むブリッジ2件（getPostRepliedToUserId / getMentionUserId）を追加する。いずれも UserIdentifier の数値フィールドを読む具体実装で、スクリーン名は参照しない
+3. コンパイルは出荷記述子どおりのスタブに対して行い、当該クラス（ファミリー含む）の smali だけを差し替える。本体丸ごとの再コンパイルはしない（「検証の作法」のブリッジ走査も参照）
+4. 検証: レジスタ型ゲートと linkage_check を最終 dex で実施し、述語が ScreenName アクセサを含まないこと、ガードが各フィルター判定より前に位置することを静的に確認する
 
 ---
 
