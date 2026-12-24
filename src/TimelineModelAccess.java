@@ -658,12 +658,22 @@ abstract class TimelineModelAccess {
         }
     }
 
-    /** The post author's display name, via the deterministic navigation. */
+    /**
+     * The post author's display name. The canonical post's author
+     * field (f) IS the user model (com.x.models.oh: g5 MinimalUser /
+     * i8 ProfileUser / tg delegate), so the display name is read via
+     * getName() directly on the author. The previous navigation
+     * (author -> field a -> field c) always returned null because
+     * author.a is the UserIdentifier, not a user wrapper (verified
+     * on device; see SPEC section 63 / BUILD B64).
+     */
     String getPostAuthorNameForFilter(Object post) {
         try {
-            Object user = findAuthorUser(post);
-            if (user == null) return null;
-            Object name = fieldByName(user, USER_DISPLAY_NAME_FIELD);
+            Object canonical = findCanonicalPost(post);
+            if (canonical == null) return null;
+            Object author = fieldByName(canonical, "f");
+            if (author == null) return null;
+            Object name = author.getClass().getMethod("getName").invoke(author);
             return name instanceof String text ? text : null;
         } catch (RuntimeException | ReflectiveOperationException exception) {
             return null;

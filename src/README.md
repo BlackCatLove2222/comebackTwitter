@@ -180,7 +180,8 @@ jp24.13.24.7 で **DL 確認バイパス**（設定 ON なら存在時に無言�
 自分関連の投稿のフィルター免除（[../SPEC.md](../SPEC.md) §61、[../BUILD.md](../BUILD.md) B63）の実物。配置先は NewXTimelineFilter が **classes19.dex**、TimelineModelAccess が **classes21.dex**（いずれも `Lapp/morphe/extension/newx/timeline/` 配下）。
 
 - **NewXTimelineFilter.java**: フィルター判定の本体全文。v11 で述語 `isSelfRelatedPost`（自分の投稿／自分宛て／自分の投稿の引用を、構造化 ID のみで判定）と判定入口5箇所のガード、免除時のメモ化禁止（markUncacheable）が入った状態
-- **TimelineModelAccess.java**: モデル読み取りブリッジの全文。v11 で返信先ユーザー ID（`getPostRepliedToUserId`）とメンション実体のユーザー ID（`getMentionUserId`）の2ブリッジが加わった状態。スクリーン名は参照しません
+- **TimelineModelAccess.java**: モデル読み取りブリッジの全文。v11 で返信先ユーザー ID（`getPostRepliedToUserId`）とメンション実体のユーザー ID（`getMentionUserId`）の2ブリッジが加わり、v12 で表示名取得（`getPostAuthorNameForFilter`）のナビゲーションを作者モデルの `getName()` 読み取りへ修正した状態。スクリーン名は参照しません
+- **AuthorNamesForFilter.java**（v12 新規）: キーワードルールのユーザー名照合用に、投稿に紐づく全作者（投稿者／リツイートした人／元の作者／引用元の作者）の表示名・@ハンドルを収集するクラス（[../SPEC.md](../SPEC.md) §63、[../BUILD.md](../BUILD.md) B64）。配置先は **classes21.dex**、`Lapp/morphe/extension/newx/timeline/AuthorNamesForFilter;`。リフレクションのみで本体クラスへのコンパイル依存はありません。NewXTimelineFilter.java のキーワード判定も v12 の全関係作者照合が入った状態です
 
 ## GifAvatarPatch.kt / GifAvatarStore.java / GifAvatarOverride.java / GifAvatarSettingsSection.java — v11 GIF アバター
 

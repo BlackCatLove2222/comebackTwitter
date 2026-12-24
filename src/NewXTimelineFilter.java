@@ -1290,11 +1290,22 @@ private static Object filterTimelineItems(
                         return FilterResult.removeVerified();
                     }
                     String textForFilter = needContentKeyword ? modelAccess.getPostTextForFilter(item) : null;
+                    // v12 (SPEC section 63 / BUILD B64): username
+                    // matching covers every related author (poster,
+                    // retweeter, original and quoted authors), first
+                    // by @handle, then by display name.
                     String authorScreenName = needUsernameKeyword
-                            ? modelAccess.getPostAuthorScreenName(item)
+                            ? AuthorNamesForFilter.allScreenNames(item)
                             : null;
                     if (needKeyword && PostFilterMatcher.findMatchReason(textForFilter, authorScreenName, ruleSnapshot) != null) {
                         return FilterResult.remove();
+                    }
+                    if (needUsernameKeyword) {
+                        String authorDisplayName =
+                                AuthorNamesForFilter.allDisplayNames(item);
+                        if (PostFilterMatcher.findMatchReason(null, authorDisplayName, ruleSnapshot) != null) {
+                            return FilterResult.remove();
+                        }
                     }
                 } catch (RuntimeException exception) {
                     if (NewXLogger.isLoggingEnabled()) {
