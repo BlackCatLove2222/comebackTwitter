@@ -595,6 +595,16 @@ goto の**直前**に、退避コピーが作るはずだった値を**原本と
 3. コンパイルは出荷記述子どおりのスタブに対して行い、当該クラス（ファミリー含む）の smali だけを差し替える。本体丸ごとの再コンパイルはしない（「検証の作法」のブリッジ走査も参照）
 4. 検証: レジスタ型ゲートと linkage_check を最終 dex で実施し、述語が ScreenName アクセサを含まないこと、ガードが各フィルター判定より前に位置することを静的に確認する
 
+### B64. キーワードルールの表示名・全関係作者照合（v12、classes19 / classes21）
+
+[SPEC.md](SPEC.md) §63 の実装。パッチバンドルは無変更（適用数は 49 のまま）で、後処理だけで再現する:
+
+1. **classes21 へ `AuthorNamesForFilter` を追加**: 同梱の `src/AuthorNamesForFilter.java` をコンパイル（リフレクションのみで本体クラスへのコンパイル依存なし）し、dex 化して smali を classes21 ツリーへ追加する。配置先は `Lapp/morphe/extension/newx/timeline/AuthorNamesForFilter;`。投稿モデル（`com.x.models.*`）を幅優先探索（深さ8まで）して全 canonical post（`com.x.models.v0`）を集め、各作者（フィールド `f`）の表示名を `getName()`、@ハンドルを `E()` で読んで改行連結で返す。⚠ 作者オブジェクト自体がユーザーモデルであり、`author.a` は UserIdentifier なので、表示名を `author.a.c` のように1段深く読むと常に null になる（実機ログで確認済みの落とし穴）
+2. **classes19 `NewXTimelineFilter.filterItem` のキーワード判定を差し替える**: @ハンドル取得を `modelAccess.getPostAuthorScreenName(item)` から `AuthorNamesForFilter.allScreenNames(item)`（invoke-static、結果レジスタは同じ）へ置き換える。さらに、本文・@ハンドルで一致しなかった場合に `AuthorNamesForFilter.allDisplayNames(item)` を取得し、`PostFilterMatcher.findMatchReason(null, displayNames, snapshot)` で表示名照合を追加する（ユーザー名ルールが有効な場合のみ、既存の try/catch 内）。同梱の `src/NewXTimelineFilter.java` が適用後の状態
+3. **classes21 `PostFilterRule.normalize` で U+FE0F を除去**: NFKC＋trim＋小文字化の後、戻り値から U+FE0F を取り除く（smali スプライス、レジスタ数に注意）。ルール文句は構築時に同じ normalize を通るため、両側とも FE0F なしで照合される
+4. **src/TimelineModelAccess.java の表示名取得も同修正**: `getPostAuthorNameForFilter` の旧ナビゲーション（canonical → author → `a` → フィールド `c`）は上記 ⚠ のとおり常に null を返すため、作者の `getName()` 読み取りへ直してある（同梱ソースは修正済み。おすすめキープフィルターの表示名利用にも効く）
+5. 検証: 変更メソッドのレジスタ型ゲート、最終 dex での静的アサーション（新 invoke が各1回、旧アクセサ invoke が判定ブロックから消えていること、`AuthorNamesForFilter` の存在、normalize 内の FE0F 除去）とネガティブコントロール、linkage_check、アライメントゲート。実機では、表示名にキーワードを含む通常投稿と、そのアカウントの投稿のリツイートが両方消えることを確認する
+
 ---
 
 *本書は公開用の手順書です。数値・対象の正は [SPEC.md](SPEC.md)。版ごとの経緯は [CHANGELOG.md](CHANGELOG.md)。*
